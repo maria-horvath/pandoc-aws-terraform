@@ -1,0 +1,74 @@
+# .gitlab-ci.yml (projekt ROOT mappában!)
+
+image: hashicorp/terraform:latest
+
+stages:
+  - validate
+  - plan
+  - apply
+  - destroy
+
+variables:
+  TF_ROOT: ${CI_PROJECT_DIR}/terraform
+  TF_VAR_my_ip: ${MY_IP}
+  TF_VAR_docker_image: ${DOCKER_IMAGE}
+
+before_script:
+  - cd ${TF_ROOT}
+  - terraform --version
+  - terraform init
+
+# ─────────────────────────────────────
+# VALIDATE - minden push-nál fut
+# ─────────────────────────────────────
+validate:
+  stage: validate
+  script:
+    - terraform fmt -check
+    - terraform validate
+  only:
+    - branches
+
+# ─────────────────────────────────────
+# PLAN - main branch push-nál fut
+# ─────────────────────────────────────
+plan:
+  stage: plan
+  script:
+    - terraform plan -out=tfplan
+  artifacts:
+    paths:
+      - terraform/tfplan
+    expire_in: 1 week
+  only:
+    - main
+
+# ─────────────────────────────────────
+# APPLY - manuális trigger (safety!)
+# ─────────────────────────────────────
+apply:
+  stage: apply
+  script:
+    - terraform apply -auto-approve tfplan
+  dependencies:
+    - plan
+  when: manual
+  only:
+    - main
+  environment:
+    name: dev
+    on_stop: destroy
+
+# ─────────────────────────────────────
+# DESTROY - manuális trigger (cleanup!)
+# ─────────────────────────────────────
+destroy:
+  stage: destroy
+  script:
+    - terraform destroy -auto-approve
+  when: manual
+  only:
+    - main
+  environment:
+    name: dev
+    action: stop

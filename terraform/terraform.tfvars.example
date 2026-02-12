@@ -1,0 +1,2 @@
+my_ip        = "x.x.x.x/32"
+docker_image = "registry.gitlab.com/USERNAME/REPO/pandoc-api:latest"

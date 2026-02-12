@@ -1,0 +1,38 @@
+# Terraform
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
+*.tfvars
+!terraform.tfvars.example
+terraform.tfplan
+*.tfplan
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+*.pem
+*.key
+.env
+
+# Test files
+test.md
+output.*
+
+# Logs
+*.log
