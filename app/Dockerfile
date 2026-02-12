@@ -1,12 +1,7 @@
 FROM python:3.11-slim
 
-# Install system dependencies (Pandoc + LaTeX for PDF)
 RUN apt-get update && apt-get install -y \
     pandoc \
-    texlive-latex-base \
-    texlive-fonts-recommended \
-    texlive-latex-extra \
-    texlive-xetex \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory

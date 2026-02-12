@@ -8,7 +8,7 @@ app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max file size
 
 ALLOWED_INPUT_FORMATS = ['md', 'markdown', 'html', 'docx', 'txt']
-ALLOWED_OUTPUT_FORMATS = ['pdf', 'html', 'docx', 'md', 'txt']
+ALLOWED_OUTPUT_FORMATS = ['html', 'docx', 'md', 'txt']
 
 @app.route('/health', methods=['GET'])
 def health():
@@ -56,9 +56,6 @@ def convert():
             '-o', output_path,
             '--standalone'
         ]
-
-        if output_format == "pdf":
-            cmd.append('--pdf-engine=xelatex')
 
         subprocess.run(cmd, check=True)
 

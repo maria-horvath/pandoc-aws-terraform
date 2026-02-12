@@ -12,19 +12,14 @@ apt-get upgrade -y
 # Docker telepítés
 apt-get install -y \
     docker.io \
-    docker-compose \
     awscli \
     curl
 
 # Docker service indítás
 systemctl start docker
 systemctl enable docker
-
 # Ubuntu user hozzáadása docker grouphoz
 usermod -aG docker ubuntu
-
-# GitLab Registry login (ha private image)
-
 
 # Pandoc API konténer indítása
 docker run -d \
