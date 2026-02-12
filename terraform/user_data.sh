@@ -21,6 +21,10 @@ systemctl enable docker
 # Ubuntu user hozzáadása docker grouphoz
 usermod -aG docker ubuntu
 
+docker login registry.gitlab.com \
+  -u DEPLOY_TOKEN_USERNAME \
+  -p DEPLOY_TOKEN_PASSWORD
+
 # Pandoc API konténer indítása
 docker run -d \
   --name pandoc-api \

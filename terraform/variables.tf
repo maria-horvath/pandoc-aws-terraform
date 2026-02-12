@@ -31,7 +31,7 @@ variable "public_subnet_cidr" {
 variable "instance_type" {
   description = "EC2 instance type"
   type        = string
-  default     = "t2.micro"
+  default     = "t3.micro"
 }
 
 variable "my_ip" {
@@ -43,5 +43,8 @@ variable "my_ip" {
 variable "docker_image" {
   description = "Pandoc API Docker image"
   type        = string
-  default     = "registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:1.0"
+  default     = "registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:0.0.1"
 }
+
+variable "gitlab_token_user" { type = string }
+variable "gitlab_token_pass" { type = string }

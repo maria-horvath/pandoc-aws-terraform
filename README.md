@@ -35,3 +35,45 @@ rm test.md output.pdf output.html
 
 
 
+## Cost Management
+
+This project is designed to stay within AWS Free Tier limits.
+
+### Free Tier Usage
+- **EC2 instances**: 750 hours/month total
+- **2 instances** (Bastion + App): Use only when needed
+- **RDS**: 750 hours/month db.t3.micro (separate limit)
+
+### Development Workflow
+bash
+# Start infrastructure
+terraform apply -var-file="dev.tfvars"
+
+# Work on project (2-3 hours)
+
+# Stop infrastructure
+terraform destroy -var-file="dev.tfvars"
+
+
+### Daily Checks
+bash
+# Check running instances
+aws ec2 describe-instances --filters "Name=instance-state-name,Values=running"
+
+# Stop all running instances
+aws ec2 stop-instances --instance-ids $(aws ec2 describe-instances --filters "Name=instance-state-name,Values=running" --query "Reservations[].Instances[].InstanceId" --output text)
+
+
+### Budget Alert
+Set up AWS Budget alert at $1/month to catch accidental overages.
+Extra védelem:
+
+AWS Budget alert ($1)
+Lambda auto-stop (este 22:00)
+Daily CLI check
+
+Extra védelem:
+
+AWS Budget alert ($1)
+Lambda auto-stop (este 22:00)
+Daily CLI check
