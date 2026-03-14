@@ -28,7 +28,7 @@ def convert():
         return jsonify({'error': 'Empty filename'}), 400
     
     # Get format parameters
-    output_format = request.form.get('output_format', 'pdf')
+    output_format = request.form.get('output_format', 'html')
     
     # Validate output format
     if output_format not in ALLOWED_OUTPUT_FORMATS:

@@ -45,6 +45,3 @@ variable "docker_image" {
   type        = string
   default     = "registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:0.0.1"
 }
-
-variable "gitlab_token_user" { type = string }
-variable "gitlab_token_pass" { type = string }

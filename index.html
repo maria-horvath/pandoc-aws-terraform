@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pandoc Document Converter</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        label {
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="file"] {
+            padding: 10px;
+            border: 2px dashed #ccc;
+            border-radius: 4px;
+        }
+        select {
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .info {
+            background-color: #e7f3ff;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📄 Document Converter</h1>
+        
+        <form action="http://13.62.198.121:5000/convert" method="POST" enctype="multipart/form-data" target="_blank">
+            <div>
+                <label for="file">Select File:</label>
+                <input type="file" id="file" name="file" required>
+            </div>
+            
+            <div>
+                <label for="output_format">Convert to:</label>
+                <select id="output_format" name="output_format" required>
+                    <option value="html">HTML</option>
+                    <option value="docx">DOCX (Word)</option>
+                    <option value="md">Markdown</option>
+                    <option value="txt">Plain Text</option>
+                </select>
+            </div>
+            
+            <button type="submit"> Convert </button>
+        </form>
+        
+        <div class="info">
+            <strong>Supported input formats:</strong><br>
+            Markdown (.md), HTML, DOCX, TXT
+        </div>
+    </div>
+</body>
+</html>

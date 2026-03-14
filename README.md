@@ -49,8 +49,6 @@ bash
 # Start infrastructure
 terraform apply -var-file="dev.tfvars"
 
-# Work on project (2-3 hours)
-
 # Stop infrastructure
 terraform destroy -var-file="dev.tfvars"
 
@@ -66,11 +64,6 @@ aws ec2 stop-instances --instance-ids $(aws ec2 describe-instances --filters "Na
 
 ### Budget Alert
 Set up AWS Budget alert at $1/month to catch accidental overages.
-Extra védelem:
-
-AWS Budget alert ($1)
-Lambda auto-stop (este 22:00)
-Daily CLI check
 
 Extra védelem:
 
