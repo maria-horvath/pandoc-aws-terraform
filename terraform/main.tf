@@ -74,7 +74,7 @@ resource "aws_route_table_association" "public" {
 }
 
 # ─────────────────────────────────────
-# SECURITY
+# SECURITY 
 # ─────────────────────────────────────
 
 # Security Group - tűzfal szabályok
@@ -123,7 +123,7 @@ resource "aws_security_group" "app" {
 # SSH kulcspár - EC2 eléréshez
 resource "aws_key_pair" "main" {
   key_name   = "${var.project_name}-key"
-  public_key = file("~/.ssh/id_ed25519.pub")
+  public_key = var.public_key
 
   tags = {
     Name        = "${var.project_name}-key"

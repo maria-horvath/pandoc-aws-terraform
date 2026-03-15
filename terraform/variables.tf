@@ -10,6 +10,11 @@ variable "project_name" {
   default     = "pandoc-aws"
 }
 
+variable "public_key" {
+  description = "SSH public key"
+  type        = string
+}
+
 variable "environment" {
   description = "Environment name"
   type        = string
