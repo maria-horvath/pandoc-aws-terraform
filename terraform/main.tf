@@ -74,7 +74,7 @@ resource "aws_route_table_association" "public" {
 }
 
 # ─────────────────────────────────────
-# SECURITY 
+# SECURITY
 # ─────────────────────────────────────
 
 # Security Group - tűzfal szabályok
@@ -120,7 +120,6 @@ resource "aws_security_group" "app" {
 # SSH KEY PAIR
 # ─────────────────────────────────────
 
-# SSH kulcspár - EC2 eléréshez
 resource "aws_key_pair" "main" {
   key_name   = "${var.project_name}-key"
   public_key = var.public_key
@@ -158,8 +157,8 @@ resource "aws_instance" "app" {
   subnet_id              = aws_subnet.public.id
   vpc_security_group_ids = [aws_security_group.app.id]
   key_name               = aws_key_pair.main.key_name
+  iam_instance_profile   = aws_iam_instance_profile.ec2_profile.name
 
-  # Startup script (Docker + Pandoc API indítás)
   user_data = templatefile("${path.module}/user_data.sh", {
     docker_image = var.docker_image
   })
@@ -206,7 +205,11 @@ resource "aws_s3_bucket_public_access_block" "documents" {
   restrict_public_buckets = true
 }
 
-# IAM Role - EC2 hozzáférhet S3-hoz
+# ─────────────────────────────────────
+# IAM
+# ─────────────────────────────────────
+
+# IAM Role - EC2 hozzáférhet S3-hoz és CloudWatch-hoz
 resource "aws_iam_role" "ec2_s3_access" {
   name = "${var.project_name}-ec2-role"
 
@@ -245,8 +248,85 @@ resource "aws_iam_role_policy" "s3_access" {
   })
 }
 
+# IAM Policy - CloudWatch Logs írás
+resource "aws_iam_role_policy" "cloudwatch_access" {
+  name = "${var.project_name}-cloudwatch-policy"
+  role = aws_iam_role.ec2_s3_access.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "logs:CreateLogGroup",
+        "logs:CreateLogStream",
+        "logs:PutLogEvents",
+        "logs:DescribeLogStreams"
+      ]
+      Resource = "arn:aws:logs:*:*:*"
+    }]
+  })
+}
+
 # IAM Instance Profile - EC2-höz csatolható
 resource "aws_iam_instance_profile" "ec2_profile" {
   name = "${var.project_name}-ec2-profile"
   role = aws_iam_role.ec2_s3_access.name
+}
+
+# ─────────────────────────────────────
+# MONITORING - CloudWatch
+# ─────────────────────────────────────
+
+# CloudWatch Log Group - Docker/app logok
+resource "aws_cloudwatch_log_group" "app" {
+  name              = "/pandoc-api/${var.environment}"
+  retention_in_days = 7
+
+  tags = {
+    Name        = "${var.project_name}-logs"
+    Environment = var.environment
+  }
+}
+
+# CloudWatch Alarm - magas CPU
+resource "aws_cloudwatch_metric_alarm" "high_cpu" {
+  alarm_name          = "${var.project_name}-high-cpu"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "CPUUtilization"
+  namespace           = "AWS/EC2"
+  period              = 120
+  statistic           = "Average"
+  threshold           = 80
+  alarm_description   = "EC2 CPU usage above 80%"
+
+  dimensions = {
+    InstanceId = aws_instance.app.id
+  }
+
+  tags = {
+    Environment = var.environment
+  }
+}
+
+# CloudWatch Alarm - EC2 status check
+resource "aws_cloudwatch_metric_alarm" "api_health" {
+  alarm_name          = "${var.project_name}-api-health"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "StatusCheckFailed"
+  namespace           = "AWS/EC2"
+  period              = 60
+  statistic           = "Maximum"
+  threshold           = 0
+  alarm_description   = "EC2 instance status check failed"
+
+  dimensions = {
+    InstanceId = aws_instance.app.id
+  }
+
+  tags = {
+    Environment = var.environment
+  }
 }
