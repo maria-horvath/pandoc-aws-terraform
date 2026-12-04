@@ -163,6 +163,17 @@ resource "aws_instance" "app" {
     docker_image = var.docker_image
   })
 
+  ebs_optimized = true
+
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
+
+  root_block_device {
+    encrypted = true
+  }
+
   tags = {
     Name        = "${var.project_name}-app-server"
     Environment = var.environment
