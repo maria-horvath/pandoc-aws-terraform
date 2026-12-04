@@ -253,6 +253,11 @@ resource "aws_s3_bucket_lifecycle_configuration" "documents" {
     noncurrent_version_expiration {
       noncurrent_days = 30
     }
+
+    # A félbeszakadt feltöltések darabjai 7 nap után törlődnek
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
   }
 
   depends_on = [aws_s3_bucket_versioning.documents]
