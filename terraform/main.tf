@@ -29,6 +29,16 @@ resource "aws_vpc" "main" {
   }
 }
 
+#default SG lezárása - szabályok nélkül minden forgalmat tilt, így véletlenül sem kerülhet bele nyitott erőforrás
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name        = "${var.project_name}-default-sg"
+    Environment = var.environment
+  }
+}
+
 # Public Subnet - EC2 itt lesz
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
@@ -162,6 +172,18 @@ resource "aws_instance" "app" {
   user_data = templatefile("${path.module}/user_data.sh", {
     docker_image = var.docker_image
   })
+  # külön sávszélességet kap
+  ebs_optimized = true
+
+  # kötelező IMDSv2 - védi az instance IAM szerepkörének ideiglenes kulcsait (SSRF támadás ellen)
+  metadata_options {
+    http_endpoint = "enabled"
+    http_tokens   = "required"
+  }
+  # EBS titkosítva tárolódik az AWS által kezelt kulccsal
+  root_block_device {
+    encrypted = true
+  }
 
   tags = {
     Name        = "${var.project_name}-app-server"
@@ -203,6 +225,42 @@ resource "aws_s3_bucket_public_access_block" "documents" {
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
+}
+
+# Verziózás: véletlen felülírás vagy törlés esetén visszaállítható a fájl
+resource "aws_s3_bucket_versioning" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Lifecycle: a konvertált dokumentumok 90 nap után, a régi verziók 30 nap után törlődnek (tárhely és ktg nem nő korlátlanul)
+resource "aws_s3_bucket_lifecycle_configuration" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  rule {
+    id     = "expire-old-documents"
+    status = "Enabled"
+
+    filter {}
+
+    expiration {
+      days = 90
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+
+    # A félbeszakadt feltöltések darabjai 7 nap után törlődnek
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.documents]
 }
 
 # ─────────────────────────────────────
