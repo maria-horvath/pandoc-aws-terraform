@@ -227,6 +227,37 @@ resource "aws_s3_bucket_public_access_block" "documents" {
   restrict_public_buckets = true
 }
 
+# Verziózás: véletlen felülírás vagy törlés esetén visszaállítható a fájl
+resource "aws_s3_bucket_versioning" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  versioning_configuration {
+    status = "Enabled"
+  }
+}
+
+# Lifecycle: a konvertált dokumentumok 90 nap után, a régi verziók 30 nap után törlődnek (tárhely és ktg nem nő korlátlanul)
+resource "aws_s3_bucket_lifecycle_configuration" "documents" {
+  bucket = aws_s3_bucket.documents.id
+
+  rule {
+    id     = "expire-old-documents"
+    status = "Enabled"
+
+    filter {}
+
+    expiration {
+      days = 90
+    }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 30
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.documents]
+}
+
 # ─────────────────────────────────────
 # IAM
 # ─────────────────────────────────────
