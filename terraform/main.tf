@@ -162,14 +162,15 @@ resource "aws_instance" "app" {
   user_data = templatefile("${path.module}/user_data.sh", {
     docker_image = var.docker_image
   })
-
+  # külön sávszélességet kap
   ebs_optimized = true
 
+  # kötelező IMDSv2 - védi az instance IAM szerepkörének ideiglenes kulcsait (SSRF támadás ellen)
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required"
   }
-
+  # EBS titkosítva tárolódik az AWS által kezelt kulccsal
   root_block_device {
     encrypted = true
   }
