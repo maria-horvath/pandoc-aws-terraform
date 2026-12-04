@@ -2,16 +2,17 @@
 *.tfstate
 *.tfstate.backup
 .terraform/
-.terraform.lock.hcl
 *.tfvars
 !terraform.tfvars.example
 terraform.tfplan
 *.tfplan
+tfplan
 
 # Python
 __pycache__/
 *.py[cod]
 venv/
+.venv/
 env/
 ENV/
 
