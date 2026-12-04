@@ -29,6 +29,16 @@ resource "aws_vpc" "main" {
   }
 }
 
+#default SG lezárása - szabályok nélkül minden forgalmat tilt, így véletlenül sem kerülhet bele nyitott erőforrás
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.main.id
+
+  tags = {
+    Name        = "${var.project_name}-default-sg"
+    Environment = var.environment
+  }
+}
+
 # Public Subnet - EC2 itt lesz
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
