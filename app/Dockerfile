@@ -1,7 +1,6 @@
 FROM python:3.11-slim
 
-RUN apt-get update && apt-get install -y \
-    pandoc \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y pandoc \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
@@ -11,7 +10,8 @@ WORKDIR /app
 COPY requirements.txt .
 
 # Install Python dependencies
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip uninstall -y setuptools wheel
 
 # Copy application code
 COPY app.py .
