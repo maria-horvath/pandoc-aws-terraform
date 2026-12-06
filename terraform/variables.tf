@@ -48,5 +48,5 @@ variable "my_ip" {
 variable "docker_image" {
   description = "Pandoc API Docker image"
   type        = string
-  default     = "registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:0.0.1"
+  default     = "ghcr.io/maria-horvath/pandoc-api:v1.0.1"
 }
