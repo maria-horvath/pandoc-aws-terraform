@@ -10,10 +10,6 @@ WORKDIR /app
 # Copy requirements
 COPY requirements.txt .
 
-#debug
-RUN ls -l
-RUN cat requirements.txt
-
 # Install Python dependencies
 RUN pip install --no-cache-dir -r requirements.txt
 
@@ -23,7 +19,7 @@ COPY app.py .
 # Expose port
 EXPOSE 5000
 
-# Run with Flask DEV server 
+# Run with Flask DEV server
 #CMD ["python", "app.py"]
 # or PROD: gunicorn
 CMD ["gunicorn", "-b", "0.0.0.0:5000", "app:app"]
