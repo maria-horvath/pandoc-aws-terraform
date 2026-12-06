@@ -1,27 +1,60 @@
 # Pandoc AWS Terraform – Document Conversion API
 
-A production-ready Flask API that converts documents using Pandoc, deployed to AWS EC2 via Terraform and GitLab CI/CD with OIDC authentication. Converted documents are stored in S3, and infrastructure is monitored via CloudWatch.
+A Flask API that converts documents using Pandoc, deployed to AWS EC2 via Terraform and GitHub Actions with OIDC authentication. The app image is built, scanned with Trivy and published to GitHub Container Registry automatically. Converted documents are stored in S3, and infrastructure is monitored via CloudWatch.
+
+**Status**: The infrastructure is not running permanently to avoid AWS costs. It was deployed and tested in March 2026; it can be recreated at any time with `terraform apply`.
+
+## Supported Formats
+- Input: Markdown, HTML, DOCX, TXT
+- Output: HTML, DOCX, MD, TXT
+
+## Project History
+- Feb–Mar 2026: built with GitLab CI/CD (OIDC to AWS), deployed and tested on AWS
+- Dec 2026: migrated to GitHub Actions, added TFLint and Checkov, fixed security findings; automated the image build with Trivy scanning and GHCR publishing
 
 ---
+
+## Tech Stack
+
+- **App:** Python, Flask, Gunicorn, boto3, Pandoc
+- **Container:** Docker, GitHub Container Registry(GHCR)
+- **IaC:** Terraform (AWS provider)
+- **Cloud:** AWS (EC2, VPC, S3, IAM, DynamoDB, EIP, CloudWatch)
+- **CI/CD:** GitHub Actions (previously GitLab CI/CD)
+- **Security:** OIDC, IAM least privilege, IMDSv2, encryption at rest, Checkov, TFLint, Trivy, SHA-pinned actions, state locking, S3 public access blocked
+
+---
+
+## Future Improvements
+- Switch state locking from DynamoDB to S3-native locking (`use_lockfile`)
+- Upload Trivy results to the GitHub Security tab (SARIF)
+- Move the API behind an ALB with HTTPS in a private subnet
+- Restrict egress and add a VPC endpoint for S3
+- Make Checkov blocking, with documented skips for accepted findings
+- Run Gitleaks in CI on every push
+- PDF support via WeasyPrint
 
 ## Architecture Overview
 
 ```
-GitLab CI/CD Pipeline
+GitHub Actions
+├── App image (PR / version tag): build → Trivy scan → push to GHCR
+├── checks (every push / PR): fmt → validate → TFLint → Checkov
+└── deploy (manual, OIDC): plan → apply / destroy
         │
         ▼
-Terraform (validate → plan → apply)
-        │
-        ▼
-AWS Infrastructure
+
+AWS Infrastructure (eu-north-1)
 ├── VPC + Public Subnet + Internet Gateway
 ├── Security Group (SSH restricted to my IP + port 5000)
-├── EC2 t3.micro (eu-north-1)
+├── EC2 t3.micro
+│   ├── IMDSv2 required, encrypted root volume
 │   ├── IAM Instance Profile (S3 + CloudWatch access)
-│   └── Docker container: pandoc-api
+│   └── Docker container: ghcr.io/maria-horvath/pandoc-api
 │       └── Flask API (Gunicorn, port 5000)
 ├── Elastic IP (static public IP)
 ├── S3 Bucket (document storage)
+│   ├── Public access blocked, versioning + lifecycle rules
 │   └── conversions/
 │       └── 2026-03-23_14-30-25/
 │           ├── input/   (source file)
@@ -42,14 +75,15 @@ Terraform Remote State
 ## Features
 
 - **Document conversion API** – Markdown, HTML, DOCX, TXT input/output via Pandoc
-- **Dockerized Flask app** – runs with Gunicorn in production mode
+- **Dockerized Flask app** – served by Gunicorn
+- **Automated image pipeline** – the app image is built, scanned with Trivy and published to GHCR on every version tag
 - **S3 document storage** – every conversion saves both source and output file to S3 in a timestamped folder
-- **Full IaC** – all AWS infrastructure defined in Terraform
-- **GitLab CI/CD pipeline** – validate / plan / apply / destroy stages
-- **OIDC authentication** – no static AWS credentials stored anywhere; short-lived 20-minute tokens via AWS IAM Identity Provider
+- **Full IaC** – all AWS infrastructure defined in Terraform, provider versions pinned with a lock file
+- **GitHub Actions CI/CD pipeline** – automatic checks on every push and pull request, manual plan / apply / destroy as a safety gate
+- **Keyless authentication (OIDC)** – no static AWS credentials stored in GitHub; only short-lived credentials via AWS IAM OIDC Identity Provider
+- **Security scanning** – Checkov and TFLint for Terraform code, Trivy for the container image
 - **Remote state** – Terraform state in S3 with DynamoDB locking
 - **CloudWatch monitoring** – log collection, CPU alarm, EC2 health alarm
-- **Manual apply/destroy** – safety gate before any infrastructure change
 
 ---
 
@@ -57,49 +91,109 @@ Terraform Remote State
 
 ```
 pandoc-aws-terraform/
+├── .github/workflows/
+│   ├── app.yml                 # build → Trivy scan → publish image to GHCR
+│   └── terraform.yml           # CI: checks + manual OIDC deploy
 ├── app/
 │   ├── app.py                  # Flask API (Pandoc wrapper + S3 integration)
-│   ├── Dockerfile              # Container definition
+│   ├── Dockerfile
 │   └── requirements.txt
-├── terraform/
-│   ├── main.tf                 # EC2, VPC, S3, IAM, Security Group, CloudWatch
-│   ├── variables.tf            # Input variables
-│   ├── outputs.tf              # EC2 IP, API URL, SSH command
-│   ├── backend.tf              # S3 remote state + DynamoDB lock
-│   ├── user_data.sh            # EC2 startup script (Docker + CloudWatch agent)
-│   └── terraform.tfvars.example
-└── .gitlab-ci.yml              # CI/CD pipeline
+└── terraform/
+    ├── main.tf                 # VPC, EC2, S3, IAM, security groups, CloudWatch
+    ├── variables.tf
+    ├── outputs.tf              # EC2 IP, API URL, SSH command
+    ├── backend.tf              # S3 remote state + DynamoDB lock
+    ├── user_data.sh            # EC2 startup: Docker + container + CloudWatch agent
+    ├── .terraform.lock.hcl     # pinned provider versions
+    └── terraform.tfvars.example
 ```
 
----
 
 ## CI/CD Pipeline
 
+### App image workflow (app.yml)
 ```
-push to main
-     │
-     ▼
-[validate] terraform fmt + validate
-     │
-     ▼
-[plan] terraform plan → artifact saved
-     │
-     ▼
-[apply] ◀ manual trigger – applies infrastructure
-     │
-     ▼
-[destroy] ◀ manual trigger – tears down everything
+pull request (app/ changed)          git push origin vX.Y.Z
+            │                                  │
+            ▼                                  ▼
+   build → Trivy scan                build → Trivy scan → push to GHCR
+                                     ghcr.io/maria-horvath/pandoc-api:vX.Y.Z
 ```
+
+- Trivy fails the build on fixable CRITICAL/HIGH vulnerabilities, a vulnerable image is never published.
+- The image tag always matches the git tag.
+- The Trivy action is pinned to a commit SHA (supply-chain protection).
+
+
+### Terraform workflow (terraform.yml)
+```
+push to main / pull request                  manual trigger (workflow_dispatch)
+            │                                 Actions → Terraform → Run workflow
+            ▼                                              │
+┌───────────────────────────────┐                          │
+│ checks (automatic)            │                          │
+│ terraform fmt -check          │                          │
+│ terraform init -backend=false │                          │
+│ terraform validate            │                          │
+│ TFLint                        │                          │
+│ Checkov (security scan)       │                          │
+└───────────────┬───────────────┘                          │
+                └──────────────────┬───────────────────────┘
+                                   ▼  only if checks pass
+                 ┌───────────────────────────────────┐
+                 │ deploy (manual, environment: dev) │
+                 │ OIDC login → temporary AWS creds  │
+                 │ terraform init (S3 backend)       │
+                 │ action = plan    → plan           │
+                 │ action = apply   → plan → apply   │
+                 │ action = destroy → destroy        │
+                 └───────────────────────────────────┘
+```
+
+- **checks** run on every push and pull request and need no AWS access.
+- **deploy** runs only on a manual trigger, after the checks have passed, and authenticates to AWS with OIDC – no stored keys.
+
+The checks job needs no AWS access, so it runs on every change. The deploy job runs only on a manual trigger and uses the dev environment.
 
 ### OIDC Authentication Flow
 
-Instead of storing long-lived AWS credentials in GitLab:
-
-1. GitLab runner receives a short-lived JWT token per pipeline run
-2. AWS IAM verifies the token against the GitLab OIDC Identity Provider
-3. AWS issues temporary credentials (20-minute TTL)
+1. GitHub issues a short-lived OIDC token for the workflow run
+2. AWS IAM verifies the token against the GitHub OIDC Identity Provider and the role's trust policy
+3. AWS returns temporary credentials for the IAM role (60-minute TTL)
 4. Terraform uses these credentials – they expire automatically after the job
-5. No static AWS keys are stored anywhere
+5. No AWS access keys are stored in GitHub.
+
+---
+
+## Security Scanning
+
+### Secret Scanning - Gitleaks
+
+Before the repository was migrated from GitLab and published on GitHub, the full git history (36 commits) was scanned locally with Gitleaks: **no leaks found**.
+
+![Gitleaks scan result](docs/images/gitleaks-scan.png)
+
+### Container image – Trivy
+
+The first Trivy scan found 12 fixable HIGH vulnerabilities. Fixed by:
+
+- upgrading gunicorn 21.2.0 → 23.0.0 (HTTP request smuggling) and Werkzeug 3.0.1 → 3.0.6
+- patching Debian packages (OpenSSL, zstd) with apt-get upgrade during the build
+- removing setuptools and wheel from the final image (not needed at runtime)
+
+### Terraform – Checkov
+Checkov runs on every pull request (currently in report-only mode). After the hardening work: 49 passed, 10 failed.
+
+**Fixed findings**
+
+| Check | Fix |
+|-------|-----|
+| CKV_AWS_79 | IMDSv2 required on EC2 (protects instance role credentials from SSRF) |
+| CKV_AWS_8 | Encrypted EC2 root volume |
+| CKV_AWS_135 | EBS-optimized instance |
+| CKV2_AWS_12 | Default VPC security group denies all traffic |
+| CKV_AWS_21 | S3 versioning enabled |
+| CKV2_AWS_61, CKV_AWS_300 | S3 lifecycle rules incl. aborting incomplete uploads |
 
 ---
 
@@ -107,10 +201,10 @@ Instead of storing long-lived AWS credentials in GitLab:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/` | API info |
-| GET | `/health` | Health check |
-| POST | `/convert` | Convert document |
-| GET | `/files` | List all conversions stored in S3 |
+| GET    | `/`      | API info    |
+| GET    | `/health`| Health check|
+| POST   |`/convert`| Convert document |
+| GET    | `/files` | List all conversions stored in S3 |
 
 ### Convert Example
 
@@ -158,6 +252,8 @@ conversions/
 
 - Timestamped folders make it easy to match source and output files
 - S3 bucket has public access fully blocked
+- Versioning enabled – overwritten or deleted files can be restored
+- Lifecycle rules – expire 90 days, old versions after 30 days, incomplete uploads after 7 days
 - EC2 accesses S3 via IAM Instance Profile – no credentials needed in the app
 
 ---
@@ -193,6 +289,8 @@ Alarms visible in: AWS Console → CloudWatch → Alarms
 | OS | Ubuntu 22.04 LTS |
 | VPC CIDR | 10.0.0.0/16 |
 | Subnet | 10.0.1.0/24 |
+| Terraform | 1.12 (CI), AWS provider 5.x |
+| App image |ghcr.io/maria-horvath/pandoc-api|
 | S3 state bucket | pandoc-aws-terraform-state-mariah |
 | DynamoDB lock table | terraform-state-locks |
 
@@ -200,83 +298,48 @@ Alarms visible in: AWS Console → CloudWatch → Alarms
 
 ## Prerequisites
 
-- Terraform >= 1.0
+- Terraform >= 1.0 (CI uses 1.12)
 - AWS account with IAM permissions
-- GitLab account with Container Registry
-- Docker (for local image build and push)
+- Docker (only for running the app locally - the image is published to GHCR by CI)
 
 ---
 
-## Local Setup
+## Run
 
-### 1. Build and push Docker image
 
-```bash
-docker build -t registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:latest .
-docker login registry.gitlab.com
-docker push registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:latest
-```
+### 1. Run the app locally (no AWS needed)
 
-### 2. Configure variables
+Build and run from source:
 
 ```bash
-cp terraform/terraform.tfvars.example terraform/terraform.tfvars
+docker build -t pandoc-api:local ./app
+docker run -d --name pandoc-api-test -p 5000:5000 pandoc-api:local
 ```
 
-Edit `terraform.tfvars`:
-
-```hcl
-my_ip        = "1.2.3.4/32"    # your public IP: curl -4 ifconfig.me
-docker_image = "registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:latest"
-```
-
-### 3. Deploy
+Or run the published image without building:
 
 ```bash
-cd terraform
-terraform init
-terraform plan
-terraform apply
+docker run -d --name pandoc-api-test -p 5000:5000 ghcr.io/maria-horvath/pandoc-api:v1.0.1
 ```
 
-### 4. Test the API
+Test and clean up:
 
 ```bash
-# Health check
-curl http://<EC2_IP>:5000/health
+curl http://localhost:5000/health
 
-# Convert a document
 echo "# Hello World" > test.md
-curl -F "file=@test.md" -F "output_format=html" http://<EC2_IP>:5000/convert -o output.html
+curl -F "file=@test.md" -F "output_format=html" http://localhost:5000/convert -o output.html
 
-# List conversions in S3
-curl http://<EC2_IP>:5000/files
+docker rm -f pandoc-api-test
 ```
 
----
+Locally the `/files` endpoint and S3 storage need AWS credentials; conversion itself works without them.
+![Local run: health check and conversion](docs/images/local-run.png)
 
-## GitLab CI/CD Setup
+### 2. Bootstrap (one-time manual setup)
 
-### Required CI/CD Variables
-
-| Variable | Description | Sensitive |
-|----------|-------------|-----------|
-| `MY_IP` | Your public IP (x.x.x.x/32) | No |
-| `TF_VAR_public_key` | SSH public key | No |
-| `AWS_ROLE_ARN` | IAM Role ARN for OIDC | No |
-| `AWS_DEFAULT_REGION` | AWS region (eu-north-1) | No |
-
-> No AWS access keys are stored – authentication uses OIDC with 20-minute temporary credentials.
-
-### AWS Setup for OIDC
-
-1. Create IAM Identity Provider: `https://gitlab.com` (OpenID Connect)
-2. Create IAM Role with trust policy scoped to this repository only
-3. Attach required policies: EC2, VPC, S3, IAM, DynamoDB, CloudWatch Logs
-
-### Bootstrap (one-time manual setup)
-
-Before the first pipeline run, create these manually in AWS:
+**Both deployment options below** use a remote state in S3 with DynamoDB locking.
+Create these once before the first `terraform init`:
 
 ```bash
 # S3 state bucket
@@ -294,95 +357,107 @@ aws dynamodb create-table \
   --region eu-north-1
 ```
 
+### 3. Deploy to AWS from your machine (manual)
+
+Before the first pipeline run create the above mentioned in AWS manually.
+
+```bash
+cp terraform/terraform.tfvars.example terraform/terraform.tfvars
+```
+
+Edit `terraform.tfvars`:
+```hcl
+my_ip        = "1.2.3.4/32"    # your public IP: curl -4 ifconfig.me
+docker_image = "ghcr.io/maria-horvath/pandoc-api:v1.0.1"
+```
+
+```bash
+cd terraform
+terraform init
+terraform plan
+terraform apply
+
+# when finished – avoid costs
+terraform destroy
+```
+Test the deployed API:
+```bash
+#Health check
+curl http://<EC2_IP>:5000/health
+
+#Convert a document
+echo "# Hello World" > test.md
+curl -F "file=@test.md" -F "output_format=html" http://<EC2_IP>:5000/convert -o output.html
+
+# List conversions in S3
+curl http://<EC2_IP>:5000/files
+```
+
+### 4. Deploy from GitHub Actions
+One-time AWS manual setup as mentioned in point 2., then:
+
+1. Add an IAM OIDC identity provider:
+   https://token.actions.githubusercontent.com, audience sts.amazonaws.com.
+
+2. Create an IAM role with trust policy only allows this repository's dev environment
+   (`repo:maria-horvath/pandoc-aws-terraform:environment:dev`).
+3. Attach the required permissions: EC2, VPC, S3, IAM, DynamoDB, CloudWatch Logs.
+
+**Repository variables** (Settings → Secrets and variables → Actions → Variables)
+
+Variable	Description
+
+| Variable | Description |
+|----------|-------------|
+| `AWS_ROLE_ARN` | IAM role assumed via OIDC |
+| `MY_IP` | Your public IP in CIDR form (`x.x.x.x/32`) |
+| `DOCKER_IMAGE` | Image to run on EC2 (e.g. `ghcr.io/maria-horvath/pandoc-api:v1.0.1`) |
+| `PUBLIC_KEY` | SSH public key |
+
+Run: **Actions → Terraform → Run workflow → plan / apply / destroy**.
+After `apply`, test the API the same way as described above.
+
+### 5. Release a new app version
+```bash
+git tag -a v1.1.0 -m "Release v1.1.0"
+git push origin v1.1.0
+```
+Then update `docker_image` (default in `variables.tf` or the `DOCKER_IMAGE` variable) to the new tag.
+
 ---
-
-## Tech Stack
-
-- **App:** Python, Flask, Gunicorn, boto3, Pandoc
-- **Container:** Docker, GitLab Container Registry
-- **IaC:** Terraform
-- **Cloud:** AWS (EC2, S3, VPC, IAM, DynamoDB, EIP, CloudWatch)
-- **CI/CD:** GitLab CI/CD
-- **Security:** OIDC federated identity, IAM least privilege, state locking, S3 public access blocked
-
----
-
-## Author
-
-Maria Horvath – [GitLab](https://gitlab.com/Mariahw)
-
-
-**************************************
-
-# pandoc-aws-deployment
-Pandoc Flask API code, built in local Docker image, pushed to Registry.
-
-
-## Docker Image
-
-Available at Gitlab Container Registry:
-docker pull registry.gitlab.com/mariahw/pandoc-aws-terraform/pandoc-api:1.0
-
-
-## Supported Formats
-- Input: Markdown, HTML, RST, TXT
-- Output: HTML, DOCX, MD
-
-## Future Improvements
-- PDF support via WeasyPrint (requires larger AWS instance)
-
-## Local Testing (before pushed to Registry)
-docker build -t pandoc-api:latest ./app
-docker run -p 5000:5000 pandoc-api:latest
-curl http://localhost:5000/health
-  
- curl -X POST \
-  -F "file=@test.md" \
-  -F "output_format=html" \
-  http://localhost:5000/convert \
-  -o output.html
-
-docker stop pandoc-api-test
-docker rm pandoc-api-test
-
-rm test.md output.pdf output.html
-
-
-
-
 
 ## Cost Management
 
 This project is designed to stay within AWS Free Tier limits.
 
-### Free Tier Usage
-- **EC2 instances**: 750 hours/month total
-- **2 instances** (Bastion + App): Use only when needed
-- **RDS**: 750 hours/month db.t3.micro (separate limit)
-
-### Development Workflow
-bash
-# Start infrastructure
-terraform apply -var-file="dev.tfvars"
-
-# Stop infrastructure
-terraform destroy -var-file="dev.tfvars"
-
+- One `t3.micro` instance, created only when needed and destroyed afterwards
+- 7-day log retention and S3 lifecycle rules keep storage small
 
 ### Daily Checks
-bash
-# Check running instances
-aws ec2 describe-instances --filters "Name=instance-state-name,Values=running"
+Check running instances:
 
-# Stop all running instances
+```bash
+aws ec2 describe-instances \
+  --filters "Name=instance-state-name,Values=running" \
+  --query "Reservations[].Instances[].InstanceId" --output text
+```
+
+Stop all running instances
+
+```bash
 aws ec2 stop-instances --instance-ids $(aws ec2 describe-instances --filters "Name=instance-state-name,Values=running" --query "Reservations[].Instances[].InstanceId" --output text)
-
+```
 
 ### Budget Alert
-Set up AWS Budget alert at $1/month to catch accidental overages.
+AWS Budget alert is $1/month to catch accidental overages.
 
-Extra védelem:
 
-AWS Budget alert ($1)
-Lambda auto-stop (este 22:00)
-Daily CLI check
+
+---
+
+## Author
+
+Maria Horvath – [GitHub](https://github.com/maria-horvath), [GitLab](https://gitlab.com/Mariahw)
+
+
+**************************************
