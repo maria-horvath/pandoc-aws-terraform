@@ -1,4 +1,7 @@
 # Pandoc AWS Terraform – Document Conversion API
+![Terraform](https://github.com/maria-horvath/pandoc-aws-terraform/actions/workflows/terraform.yml/badge.svg)
+
+# Pandoc AWS Terraform – Document Conversion API
 
 A Flask API that converts documents using Pandoc, deployed to AWS EC2 via Terraform and GitHub Actions with OIDC authentication. The app image is built, scanned with Trivy and published to GitHub Container Registry automatically. Converted documents are stored in S3, and infrastructure is monitored via CloudWatch.
 
