@@ -208,8 +208,8 @@ curl -F "file=@input.md" \
      -o output.html
 ```
 
-**Supported input formats:** `md`, `markdown`, `html`, `docx`, `txt`
-**Supported output formats:** `html`, `docx`, `md`, `txt`
+- **Supported input formats:** `md`, `markdown`, `html`, `docx`, `txt`
+- **Supported output formats:** `html`, `docx`, `md`, `txt`
 
 ### List Conversions Example
 
@@ -227,7 +227,6 @@ Response:
   ]
 }
 ```
-
 
 ## S3 Document Storage
 
@@ -293,8 +292,6 @@ Alarms visible in: AWS Console → CloudWatch → Alarms
 ---
 
 ## Run
-
-
 ### 1. Run the app locally (no AWS needed)
 Build and run from source:
 
@@ -304,13 +301,15 @@ docker run -d --name pandoc-api-test -p 5000:5000 pandoc-api:local
 ```
 
 Or run the published image without building:
-
 ```bash
 docker run -d --name pandoc-api-test -p 5000:5000 ghcr.io/maria-horvath/pandoc-api:v1.0.1
 ```
+![Local run: health check and conversion](docs/images/local-run.png)
+
+Locally the `/files` endpoint and S3 storage need AWS credentials; conversion itself works without them.
+
 
 Test and clean up:
-
 ```bash
 curl http://localhost:5000/health
 
@@ -320,8 +319,6 @@ curl -F "file=@test.md" -F "output_format=html" http://localhost:5000/convert -o
 docker rm -f pandoc-api-test
 ```
 
-Locally the `/files` endpoint and S3 storage need AWS credentials; conversion itself works without them.
-![Local run: health check and conversion](docs/images/local-run.png)
 
 ### 2. Bootstrap (one-time manual setup)
 **Both deployment options below** use a remote state in S3 with DynamoDB locking.
@@ -344,7 +341,7 @@ aws dynamodb create-table \
 ```
 
 ### 3. Deploy to AWS from your machine (manual)
-Before the first pipeline run create the above mentioned in AWS manually.
+Before the first pipeline run create the above mentioned in AWS manually. Then:
 
 ```bash
 cp terraform/terraform.tfvars.example terraform/terraform.tfvars
@@ -431,7 +428,7 @@ aws ec2 stop-instances --instance-ids $(aws ec2 describe-instances --filters "Na
 ```
 
 ### Budget Alert
-Set uo an AWS Budget alert to $1/month to catch accidental overages.
+Set up an AWS Budget alert to $1/month to catch accidental overages.
 
 
 
