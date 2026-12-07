@@ -17,7 +17,7 @@ A Flask API that converts documents using Pandoc, deployed to AWS EC2 via Terraf
 ## Tech Stack
 
 - **App:** Python, Flask, Gunicorn, boto3, Pandoc
-- **Container:** Docker, GitHub Container Registry(GHCR)
+- **Container:** Docker, GitHub Container Registry (GHCR)
 - **IaC:** Terraform (AWS provider)
 - **Cloud:** AWS (EC2, VPC, S3, IAM, DynamoDB, EIP, CloudWatch)
 - **CI/CD:** GitHub Actions (previously GitLab CI/CD)
@@ -86,6 +86,7 @@ Terraform Remote State
 
 ## Project Structure
 
+```
 pandoc-aws-terraform/
 ├── .github/workflows/
 │   ├── app.yml                 # build → Trivy scan → publish image to GHCR
@@ -147,8 +148,6 @@ push to main / pull request                  manual trigger (workflow_dispatch)
 
 - **checks** run on every push and pull request and need no AWS access.
 - **deploy** runs only on a manual trigger, after the checks have passed, and authenticates to AWS with OIDC – no stored keys.
-
-The checks job needs no AWS access, so it runs on every change. The deploy job runs only on a manual trigger and uses the dev environment.
 
 ### OIDC Authentication Flow
 
@@ -387,7 +386,6 @@ One-time AWS manual setup as mentioned in point 2., then:
 
 **Repository variables** (Settings → Secrets and variables → Actions → Variables)
 
-Variable	Description
 | Variable | Description |
 |----------|-------------|
 | `AWS_ROLE_ARN` | IAM role assumed via OIDC |
@@ -437,6 +435,3 @@ Set up an AWS Budget alert to $1/month to catch accidental overages.
 ## Author
 
 Maria Horvath – [GitHub](https://github.com/maria-horvath), [GitLab](https://gitlab.com/Mariahw)
-
-
-**************************************
