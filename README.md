@@ -23,8 +23,6 @@ A Flask API that converts documents using Pandoc, deployed to AWS EC2 via Terraf
 - **CI/CD:** GitHub Actions (previously GitLab CI/CD)
 - **Security:** OIDC, IAM least privilege, IMDSv2, encryption at rest, Checkov, TFLint, Trivy, SHA-pinned actions, state locking, S3 public access blocked
 
----
-
 ## Future Improvements
 - Switch state locking from DynamoDB to S3-native locking (`use_lockfile`)
 - Upload Trivy results to the GitHub Security tab (SARIF)
@@ -43,7 +41,6 @@ GitHub Actions
 └── deploy (manual, OIDC): plan → apply / destroy
         │
         ▼
-
 AWS Infrastructure (eu-north-1)
 ├── VPC + Public Subnet + Internet Gateway
 ├── Security Group (SSH restricted to my IP + port 5000)
@@ -89,7 +86,6 @@ Terraform Remote State
 
 ## Project Structure
 
-```
 pandoc-aws-terraform/
 ├── .github/workflows/
 │   ├── app.yml                 # build → Trivy scan → publish image to GHCR
@@ -107,7 +103,6 @@ pandoc-aws-terraform/
     ├── .terraform.lock.hcl     # pinned provider versions
     └── terraform.tfvars.example
 ```
-
 
 ## CI/CD Pipeline
 
@@ -163,7 +158,6 @@ The checks job needs no AWS access, so it runs on every change. The deploy job r
 4. Terraform uses these credentials – they expire automatically after the job
 5. No AWS access keys are stored in GitHub.
 
----
 
 ## Security Scanning
 
@@ -195,7 +189,6 @@ Checkov runs on every pull request (currently in report-only mode). After the ha
 | CKV_AWS_21 | S3 versioning enabled |
 | CKV2_AWS_61, CKV_AWS_300 | S3 lifecycle rules incl. aborting incomplete uploads |
 
----
 
 ## API Endpoints
 
@@ -235,7 +228,6 @@ Response:
 }
 ```
 
----
 
 ## S3 Document Storage
 
@@ -256,14 +248,12 @@ conversions/
 - Lifecycle rules – expire 90 days, old versions after 30 days, incomplete uploads after 7 days
 - EC2 accesses S3 via IAM Instance Profile – no credentials needed in the app
 
----
 
 ## Monitoring
 
 ### CloudWatch Log Group
 
 Application and startup logs are streamed to CloudWatch:
-
 - Log group: `/pandoc-api/dev`
 - Retention: 7 days
 - Streams: `user_data` startup log
@@ -277,7 +267,6 @@ Application and startup logs are streamed to CloudWatch:
 
 Alarms visible in: AWS Console → CloudWatch → Alarms
 
----
 
 ## Infrastructure
 
@@ -294,7 +283,6 @@ Alarms visible in: AWS Console → CloudWatch → Alarms
 | S3 state bucket | pandoc-aws-terraform-state-mariah |
 | DynamoDB lock table | terraform-state-locks |
 
----
 
 ## Prerequisites
 
@@ -308,7 +296,6 @@ Alarms visible in: AWS Console → CloudWatch → Alarms
 
 
 ### 1. Run the app locally (no AWS needed)
-
 Build and run from source:
 
 ```bash
@@ -337,7 +324,6 @@ Locally the `/files` endpoint and S3 storage need AWS credentials; conversion it
 ![Local run: health check and conversion](docs/images/local-run.png)
 
 ### 2. Bootstrap (one-time manual setup)
-
 **Both deployment options below** use a remote state in S3 with DynamoDB locking.
 Create these once before the first `terraform init`:
 
@@ -358,7 +344,6 @@ aws dynamodb create-table \
 ```
 
 ### 3. Deploy to AWS from your machine (manual)
-
 Before the first pipeline run create the above mentioned in AWS manually.
 
 ```bash
@@ -406,7 +391,6 @@ One-time AWS manual setup as mentioned in point 2., then:
 **Repository variables** (Settings → Secrets and variables → Actions → Variables)
 
 Variable	Description
-
 | Variable | Description |
 |----------|-------------|
 | `AWS_ROLE_ARN` | IAM role assumed via OIDC |
@@ -427,11 +411,9 @@ Then update `docker_image` (default in `variables.tf` or the `DOCKER_IMAGE` vari
 ---
 
 ## Cost Management
-
 This project is designed to stay within AWS Free Tier limits.
-
-- One `t3.micro` instance, created only when needed and destroyed afterwards
-- 7-day log retention and S3 lifecycle rules keep storage small
+One `t3.micro` instance, created only when needed and destroyed afterwards.
+7-day log retention and S3 lifecycle rules keep storage small.
 
 ### Daily Checks
 Check running instances:
@@ -449,7 +431,7 @@ aws ec2 stop-instances --instance-ids $(aws ec2 describe-instances --filters "Na
 ```
 
 ### Budget Alert
-AWS Budget alert is $1/month to catch accidental overages.
+Set uo an AWS Budget alert to $1/month to catch accidental overages.
 
 
 
